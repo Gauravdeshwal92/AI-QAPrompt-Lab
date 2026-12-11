@@ -1,0 +1,699 @@
+{
+  "suite_metadata": {
+    "feature": "Amazon AU Promotional Voucher",
+    "brd_reference": "BRD-PROMO-001",
+    "endpoint": "POST /orders/confirm",
+    "base_url": "https://api.amazon-promo.example.com/v1",
+    "contract_assumptions": [
+      "checkout_total is the final payable price inclusive of GST and shipping, as stated by the API contract.",
+      "Authorization credential values below are placeholders; the contract does not define an authentication scheme."
+    ],
+    "undefined_response_codes_and_contract_gaps": [
+      {
+        "flag_id": "GAP-01",
+        "status_code": 403,
+        "issue": "Forbidden responses for authenticated callers without the required permission or scope are not defined."
+      },
+      {
+        "flag_id": "GAP-02",
+        "status_code": 422,
+        "issue": "422 Unprocessable Entity is not defined. The contract groups validation failures under 400 INVALID_REQUEST."
+      },
+      {
+        "flag_id": "GAP-03",
+        "status_code": null,
+        "issue": "The response when an already-confirmed order_id is submitted with a new Idempotency-Key is not defined."
+      },
+      {
+        "flag_id": "GAP-04",
+        "status_code": 415,
+        "issue": "Unsupported Media Type behavior when Content-Type is omitted or is not application/json is not defined."
+      },
+      {
+        "flag_id": "GAP-05",
+        "status_code": 429,
+        "issue": "Rate limiting behavior, including any Retry-After response header, is not defined."
+      },
+      {
+        "flag_id": "GAP-06",
+        "status_code": "500/502/503/504",
+        "issue": "Server and downstream-service failure response codes and error schemas are not defined."
+      },
+      {
+        "flag_id": "GAP-07",
+        "status_code": 200,
+        "issue": "When multiple eligibility conditions fail, the precedence for ineligibility_reason is not defined."
+      },
+      {
+        "flag_id": "GAP-08",
+        "status_code": 200,
+        "issue": "The exact order_status returned for FAILED versus CANCELLED payment_status is not defined."
+      }
+    ]
+  },
+  "test_scenarios": [
+    {
+      "test_id": "TC-POS-001",
+      "category": "Positive",
+      "requirement_trace": ["FR-01", "FR-02", "FR-03", "FR-04"],
+      "title": "Qualifying Australian order above the threshold issues exactly one voucher",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "11111111-1111-4111-8111-111111111111"
+        },
+        "body": {
+          "order_id": "ord_900101",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "Order is confirmed and exactly one $20.00 AUD voucher is issued and associated with this customer and order.",
+        "response_assertions": {
+          "order_id": "ord_900101",
+          "order_status": "CONFIRMED",
+          "voucher_issued": true,
+          "voucher.amount": 20,
+          "voucher.currency": "AUD",
+          "voucher.voucher_id": "non-empty string",
+          "voucher.code": "non-empty string"
+        }
+      }
+    },
+    {
+      "test_id": "TC-BVA-001",
+      "category": "Boundary",
+      "requirement_trace": ["FR-02"],
+      "title": "Minimum qualifying checkout total of 500.01 AUD issues a voucher",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "22222222-2222-4222-8222-222222222222"
+        },
+        "body": {
+          "order_id": "ord_900102",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 500.01,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The strictly-greater-than threshold is met at the first valid cent above 500.00 AUD.",
+        "response_assertions": {
+          "order_status": "CONFIRMED",
+          "voucher_issued": true,
+          "voucher.amount": 20,
+          "voucher.currency": "AUD"
+        }
+      }
+    },
+    {
+      "test_id": "TC-BVA-002",
+      "category": "Boundary",
+      "requirement_trace": ["FR-02"],
+      "title": "Checkout total exactly 500.00 AUD does not qualify",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "33333333-3333-4333-8333-333333333333"
+        },
+        "body": {
+          "order_id": "ord_900103",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 500,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The order is confirmed, but the inclusive threshold boundary does not qualify for a voucher.",
+        "response_assertions": {
+          "order_status": "CONFIRMED",
+          "voucher_issued": false,
+          "voucher": null,
+          "ineligibility_reason": "THRESHOLD_NOT_MET"
+        }
+      }
+    },
+    {
+      "test_id": "TC-BVA-003",
+      "category": "Boundary",
+      "requirement_trace": ["FR-02"],
+      "title": "Checkout total one cent below the threshold does not qualify",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "44444444-4444-4444-8444-444444444444"
+        },
+        "body": {
+          "order_id": "ord_900104",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 499.99,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The order is confirmed, but a total below 500.00 AUD does not qualify for a voucher.",
+        "response_assertions": {
+          "order_status": "CONFIRMED",
+          "voucher_issued": false,
+          "voucher": null,
+          "ineligibility_reason": "THRESHOLD_NOT_MET"
+        }
+      }
+    },
+    {
+      "test_id": "TC-NEG-001",
+      "category": "Negative",
+      "requirement_trace": ["FR-01"],
+      "title": "Non-Australian country is ineligible despite AUD currency and qualifying spend",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "55555555-5555-4555-8555-555555555555"
+        },
+        "body": {
+          "order_id": "ord_900105",
+          "customer_id": "cust_445566",
+          "country": "NZ",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "A valid order from a non-AU country receives no promotional voucher.",
+        "response_assertions": {
+          "voucher_issued": false,
+          "voucher": null,
+          "ineligibility_reason": "REGION_NOT_ELIGIBLE"
+        }
+      }
+    },
+    {
+      "test_id": "TC-NEG-002",
+      "category": "Negative",
+      "requirement_trace": ["FR-01"],
+      "title": "Non-AUD currency is ineligible for an Australian order",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "66666666-6666-4666-8666-666666666666"
+        },
+        "body": {
+          "order_id": "ord_900106",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "USD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "An order not denominated in AUD receives no promotional voucher.",
+        "response_assertions": {
+          "voucher_issued": false,
+          "voucher": null,
+          "ineligibility_reason": "REGION_NOT_ELIGIBLE"
+        }
+      }
+    },
+    {
+      "test_id": "TC-NEG-003",
+      "category": "Negative",
+      "requirement_trace": ["FR-02", "FR-03"],
+      "title": "Failed payment does not issue a voucher",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "77777777-7777-4777-8777-777777777777"
+        },
+        "body": {
+          "order_id": "ord_900107",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "FAILED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "No voucher is issued when payment fails. The exact returned order_status for FAILED is not defined (GAP-08).",
+        "response_assertions": {
+          "voucher_issued": false,
+          "voucher": null,
+          "ineligibility_reason": "ORDER_NOT_CONFIRMED"
+        }
+      }
+    },
+    {
+      "test_id": "TC-NEG-004",
+      "category": "Negative",
+      "requirement_trace": ["FR-02", "FR-03"],
+      "title": "Cancelled payment does not issue a voucher",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "88888888-8888-4888-8888-888888888888"
+        },
+        "body": {
+          "order_id": "ord_900108",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "CANCELLED"
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "No voucher is issued for a cancelled order. The exact returned order_status for CANCELLED is not defined (GAP-08).",
+        "response_assertions": {
+          "voucher_issued": false,
+          "voucher": null,
+          "ineligibility_reason": "ORDER_NOT_CONFIRMED"
+        }
+      }
+    },
+    {
+      "test_id": "TC-IDEM-001",
+      "category": "Idempotency",
+      "requirement_trace": ["FR-04", "NFR-01"],
+      "title": "Retrying the same request with the same idempotency key does not issue a duplicate voucher",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "99999999-9999-4999-8999-999999999999"
+        },
+        "body": {
+          "order_id": "ord_900109",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        },
+        "prior_request": {
+          "headers": {
+            "Content-Type": "application/json",
+            "Authorization": "<valid test credential>",
+            "Idempotency-Key": "99999999-9999-4999-8999-999999999999"
+          },
+          "body": {
+            "order_id": "ord_900109",
+            "customer_id": "cust_445566",
+            "country": "AU",
+            "currency": "AUD",
+            "checkout_total": 750.5,
+            "payment_status": "SUCCEEDED"
+          }
+        }
+      },
+      "expected_status": 200,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The retry returns the identical response for the original request and does not create a second voucher for the order.",
+        "response_assertions": {
+          "same_response_as_first_request": true,
+          "voucher_issued": true,
+          "voucher_count_for_order_id": 1
+        }
+      }
+    },
+    {
+      "test_id": "TC-IDEM-002",
+      "category": "Idempotency",
+      "requirement_trace": ["NFR-01"],
+      "title": "Reusing an idempotency key with a different payload returns conflict",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        },
+        "body": {
+          "order_id": "ord_900110",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 600,
+          "payment_status": "SUCCEEDED"
+        },
+        "prior_request": {
+          "headers": {
+            "Content-Type": "application/json",
+            "Authorization": "<valid test credential>",
+            "Idempotency-Key": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+          },
+          "body": {
+            "order_id": "ord_900110",
+            "customer_id": "cust_445566",
+            "country": "AU",
+            "currency": "AUD",
+            "checkout_total": 750.5,
+            "payment_status": "SUCCEEDED"
+          }
+        }
+      },
+      "expected_status": 409,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "A previously used Idempotency-Key with a changed request payload is rejected.",
+        "response_assertions": {
+          "error": "IDEMPOTENCY_CONFLICT"
+        }
+      }
+    },
+    {
+      "test_id": "TC-IDEM-003",
+      "category": "Idempotency",
+      "requirement_trace": ["FR-04", "NFR-01"],
+      "title": "Submitting an already-confirmed order with a new idempotency key",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        },
+        "body": {
+          "order_id": "ord_900111",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        },
+        "prior_request": {
+          "headers": {
+            "Content-Type": "application/json",
+            "Authorization": "<valid test credential>",
+            "Idempotency-Key": "abababab-abab-4bab-8bab-abababababab"
+          },
+          "body": {
+            "order_id": "ord_900111",
+            "customer_id": "cust_445566",
+            "country": "AU",
+            "currency": "AUD",
+            "checkout_total": 750.5,
+            "payment_status": "SUCCEEDED"
+          }
+        }
+      },
+      "expected_status": null,
+      "status_definition": "UNDEFINED",
+      "contract_gap_ref": "GAP-03",
+      "expected_behavior": {
+        "description": "Contract gap: define the response and ensure a second voucher is not issued for the already-confirmed order."
+      }
+    },
+    {
+      "test_id": "TC-AUTH-001",
+      "category": "Authentication",
+      "requirement_trace": [],
+      "title": "Missing authorization credential is rejected",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Idempotency-Key": "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        },
+        "body": {
+          "order_id": "ord_900112",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 401,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The request is rejected because the required Authorization credential is absent.",
+        "response_assertions": {
+          "error": "UNAUTHORIZED"
+        }
+      }
+    },
+    {
+      "test_id": "TC-AUTH-002",
+      "category": "Authentication",
+      "requirement_trace": [],
+      "title": "Expired authorization credential is rejected",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<expired test credential>",
+          "Idempotency-Key": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+        },
+        "body": {
+          "order_id": "ord_900113",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 401,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The request is rejected because the authorization credential is expired.",
+        "response_assertions": {
+          "error": "UNAUTHORIZED"
+        }
+      }
+    },
+    {
+      "test_id": "TC-AUTHZ-001",
+      "category": "Authorization",
+      "requirement_trace": [],
+      "title": "Authenticated caller without required permission",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential without required permission>",
+          "Idempotency-Key": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+        },
+        "body": {
+          "order_id": "ord_900114",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": null,
+      "status_definition": "UNDEFINED",
+      "contract_gap_ref": "GAP-01",
+      "expected_behavior": {
+        "description": "Contract gap: define authorization scopes and the response status and error body for an authenticated caller lacking permission."
+      }
+    },
+    {
+      "test_id": "TC-VAL-001",
+      "category": "Negative",
+      "requirement_trace": [],
+      "title": "Missing required idempotency key is rejected",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>"
+        },
+        "body": {
+          "order_id": "ord_900115",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 400,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "A request without the required Idempotency-Key is rejected as an invalid request.",
+        "response_assertions": {
+          "error": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "test_id": "TC-VAL-002",
+      "category": "Negative",
+      "requirement_trace": [],
+      "title": "Missing required checkout_total is rejected",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "ffffffff-ffff-4fff-8fff-ffffffffffff"
+        },
+        "body": {
+          "order_id": "ord_900116",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 400,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "A request missing a required body field is rejected as INVALID_REQUEST.",
+        "response_assertions": {
+          "error": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "test_id": "TC-VAL-003",
+      "category": "Negative",
+      "requirement_trace": ["FR-02"],
+      "title": "Checkout total below the contract minimum is rejected",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "12121212-1212-4212-8212-121212121212"
+        },
+        "body": {
+          "order_id": "ord_900117",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUD",
+          "checkout_total": 0,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 400,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The API contract sets the minimum checkout_total to 0.01; zero is an invalid field value.",
+        "response_assertions": {
+          "error": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "test_id": "TC-VAL-004",
+      "category": "Negative",
+      "requirement_trace": ["FR-01"],
+      "title": "Invalid ISO currency code is rejected",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "13131313-1313-4313-8313-131313131313"
+        },
+        "body": {
+          "order_id": "ord_900118",
+          "customer_id": "cust_445566",
+          "country": "AU",
+          "currency": "AUDD",
+          "checkout_total": 750.5,
+          "payment_status": "SUCCEEDED"
+        }
+      },
+      "expected_status": 400,
+      "status_definition": "DEFINED",
+      "expected_behavior": {
+        "description": "The currency field must be a valid ISO 4217 code.",
+        "response_assertions": {
+          "error": "INVALID_REQUEST"
+        }
+      }
+    },
+    {
+      "test_id": "TC-CONT-001",
+      "category": "Contract gap",
+      "requirement_trace": [],
+      "title": "Unsupported Content-Type",
+      "input": {
+        "method": "POST",
+        "path": "/orders/confirm",
+        "headers": {
+          "Content-Type": "text/plain",
+          "Authorization": "<valid test credential>",
+          "Idempotency-Key": "14141414-1414-4414-8414-141414141414"
+        },
+        "body": "not-json"
+      },
+      "expected_status": null,
+      "status_definition": "UNDEFINED",
+      "contract_gap_ref": "GAP-04",
+      "expected_behavior": {
+        "description": "Contract gap: define the response status and error schema for a request whose Content-Type is not application/json."
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+REQUIREMENT
+FR-01 : Regional Eligibility — The promotion must apply exclusively to orders placed on the Australian portal (country = "AU", currency = "AUD"). Orders from any non-AU region must not qualify.
+FR-02 : Minimum Spend Threshold — A $20.00 AUD Amazon voucher must be triggered only when the final checkout price is strictly greater than $500.00 AUD ($500.01 AUD or higher qualifies; $500.00 AUD or lower does not).
+FR-03 : Order Completion Trigger — The $20.00 AUD voucher must be issued only after order payment succeeds and order status reaches CONFIRMED. Failed payments, abandoned checkouts, or cancelled orders must not generate a voucher.
+FR-04 : Voucher Allocation Limit — Each qualifying confirmed order must generate exactly one $20.00 AUD voucher associated with the customer's account and order record.
+NFR-01 : Idempotency & Integrity — Retrying or replaying an order confirmation event must not issue duplicate vouchers for the same order_id.
+
+

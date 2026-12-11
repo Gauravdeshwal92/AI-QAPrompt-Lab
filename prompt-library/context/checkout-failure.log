@@ -1,0 +1,7 @@
+10:15:01 INFO Checkout button clicked successfully
+10:15:02 INFO POST /api/orders
+10:15:02 ERROR HTTP 503 Service Unavailable
+10:15:02 INFO Correlation-ID: req-12345
+10:15:02 ERROR InventoryService connection timeout
+10:15:02 ERROR Order creation aborted
+10:15:32 ERROR Timeout waiting for confirmation
