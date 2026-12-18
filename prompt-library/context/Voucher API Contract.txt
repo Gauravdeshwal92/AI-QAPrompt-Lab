@@ -1,0 +1,77 @@
+API Contract — Amazon AU Promotional Voucher (v1.0)
+Linked BRD: BRD-PROMO-001
+Base URL: [https://api.amazon-promo.example.com/v1](https://api.amazon-promo.example.com/v1)
+Content-Type: application/json
+Auth Required: Authorization: Bearer <token>
+(Design Assumption: To resolve the open clarification from Section 11 of BRD-PROMO-001, this contract defines checkout_total as the final payable checkout price inclusive of GST and shipping.)
+1. POST /orders/confirm
+Finalizes order payment, transitions order status, evaluates regional (AU / AUD) and spend (> 500.00) eligibility, and idempotently issues a single $20.00 AUD Amazon voucher when qualified.
+Headers:
+Authorization: Bearer <token> (Required)
+Idempotency-Key: <uuid-v4> (Required — enforces NFR-01)
+Request Body:
+JSON
+{
+  "order_id": "ord_900101",
+  "customer_id": "cust_445566",
+  "country": "AU",
+  "currency": "AUD",
+  "checkout_total": 500.01,
+  "payment_status": "SUCCEEDED"
+}
+
+order_id (string, required, non-empty)
+customer_id (string, required, non-empty)
+country (string, required, ISO 3166-1 alpha-2, e.g., "AU", "US", "NZ")
+currency (string, required, ISO 4217, e.g., "AUD", "USD")
+checkout_total (number, required, minimum: 0.01, rounded to 2 decimal places)
+payment_status (string, required, enum: ["SUCCEEDED", "FAILED", "CANCELLED"])
+2. Responses
+200 OK — Qualifying Order (CONFIRMED + Voucher Issued)
+Returned when country == "AU", currency == "AUD", checkout_total > 500.00, and payment_status == "SUCCEEDED". Replaying the same Idempotency-Key and payload returns this identical object without generating a second voucher.
+JSON
+{
+  "order_id": "ord_900101",
+  "order_status": "CONFIRMED",
+  "voucher_issued": true,
+  "voucher": {
+    "voucher_id": "vch_au20_778899",
+    "code": "AMZ-AU20-X9K2",
+    "amount": 20.00,
+    "currency": "AUD"
+  }
+}
+200 OK — Non-Qualifying Order (CONFIRMED / FAILED / CANCELLED + No Voucher)
+Returned when payment succeeds for an ineligible order (e.g., checkout_total <= 500.00 or country != "AU"), or when payment_status is "FAILED" or "CANCELLED".
+JSON
+{
+  "order_id": "ord_900102",
+  "order_status": "CONFIRMED",
+  "voucher_issued": false,
+  "voucher": null,
+  "ineligibility_reason": "THRESHOLD_NOT_MET"
+}
+
+Possible ineligibility_reason enum values:
+"THRESHOLD_NOT_MET" (checkout_total <= 500.00)
+"REGION_NOT_ELIGIBLE" (country != "AU" or currency != "AUD")
+"ORDER_NOT_CONFIRMED" (payment_status is "FAILED" or "CANCELLED")
+400 Bad Request — Validation or Missing Idempotency Header
+JSON
+{
+  "error": "INVALID_REQUEST",
+  "message": "Missing required Idempotency-Key header or invalid field value"
+}
+401 Unauthorized — Missing or Expired Token
+JSON
+{
+  "error": "UNAUTHORIZED",
+  "message": "Valid Bearer token required"
+}
+409 Conflict — Idempotency Key Reuse with Mismatched Payload
+Returned if the same Idempotency-Key is sent with different order details (e.g., altered checkout_total or order_id).
+JSON
+{
+  "error": "IDEMPOTENCY_CONFLICT",
+  "message": "Idempotency-Key already used with a different request payload"
+}
