@@ -21,13 +21,13 @@ Generate a defect report.
 
 Include:
 
-* title
-* environment
-* preconditions
-* reproduction steps
-* actual result
-* expected result
-* suggested severity
+- title
+- environment
+- preconditions
+- reproduction steps
+- actual result
+- expected result
+- suggested severity
 
 ## Validation
 

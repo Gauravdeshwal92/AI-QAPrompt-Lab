@@ -12,4 +12,9 @@ Acceptance criteria:
 
 ## Task
 
-Identify ambiguities, missing requirements, edge cases, conflicting rules and testability concerns. Prioritize clarification questions by risk.
+- Identify ambiguities, 
+- missing requirements, 
+- edge cases, 
+- conflicting rules and 
+- testability concerns. 
+- Prioritize clarification questions by risk.
