@@ -1,5 +1,5 @@
 ---
-name: QA Agent
+name: E2E QA Agent
 description: Enterprise QA engineering assistant
 tools: ['read', 'search']
 ---

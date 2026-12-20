@@ -15,14 +15,14 @@ and complete the requested task.
 # Available Workflows
 | Task | Workflow File |
 |---|---|
-| Requirement analysis | prompts/requirement-analysis.md |
-| Test case generation | prompts/test-case-generation.md |
-| API test generation | prompts/api-test-generation.md |
-| Playwright automation | prompts/playwright-code-generation.md |
-| Failure analysis | prompts/failure-analysis.md |
-| Defect reporting | prompts/defect-reporting.md |
-| Test data generation | prompts/test-data-generation.md |
-| Automation code review | prompts/automation-code-review.md |
+| Requirement analysis | .github/skills/requirement-analysis/SKILL.md |
+| Test case generation | .github/skills/test-case-generation/SKILL.md |
+| API test generation | .github/skills/api-test-generation/SKILL.md |
+| Playwright automation | .github/skills/playwright-code-generation/SKILL.md |
+| Failure analysis | .github/skills/failure-analysis/SKILL.md |
+| Defect reporting | .github/skills/defect-reporting/SKILL.md |
+| Test data generation | .github/skills/test-data-generation/SKILL.md |
+| Automation code review | .github/skills/automation-code-review/SKILL.md |
 # Execution Workflow
 1. Understand the user's objective.
 2. Identify the appropriate workflow.
